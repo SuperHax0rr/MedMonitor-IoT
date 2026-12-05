@@ -199,4 +199,5 @@ The Python application parses these messages and updates the dashboard.
 
 **Development in progress.**
 
-The project integrates the ESP32, ECG module, optical sensor, temperature sensor and environmental sensor with a live Python dashboard. Hardware integration, sensor calibration, signal quality improvements and interface development are ongoing.
+The project integrates the ESP32, ECG module, optical sensor, temperature sensor and environmental sensor with a live Python dashboard. Hardware integration, sensor calibration, signal quality improvements and interface development are ongoing. Planning to make a diagnosis system which outputs a diagnosis on the patient connected to the system when asked. 
+
