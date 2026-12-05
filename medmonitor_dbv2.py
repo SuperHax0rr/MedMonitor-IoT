@@ -10,7 +10,7 @@ from flask import Flask, jsonify, render_template_string
 COM_PORT = "COM5"
 BAUD_RATE = 115200
 
-# Firmware sends ECG samples at 125 Hz. Keep the most recent 6 seconds.
+# Firmware sends ECG samples at 125 Hz. 
 ECG_BUFFER_SIZE = 750
 
 app = Flask(__name__)
