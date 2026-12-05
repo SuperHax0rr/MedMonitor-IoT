@@ -1,33 +1,3 @@
-/*
-  MedMonitor integrated firmware
-  ESP32 + AD8232 + MAX30102 + BMP280 + NTC
-
-  Pins (classic ESP32 DevKit):
-    AD8232 OUTPUT -> GPIO34
-    AD8232 LO+    -> GPIO26
-    AD8232 LO-    -> GPIO27
-    MAX30102 SDA  -> GPIO21
-    MAX30102 SCL  -> GPIO22
-    BMP280 SDA    -> GPIO21 (shared I2C bus)
-    BMP280 SCL    -> GPIO22 (shared I2C bus)
-    NTC divider midpoint -> GPIO35
-
-  NTC divider assumed:
-    3.3V -> NTC -> GPIO35 -> 10k fixed resistor -> GND
-  Set NTC_ON_TOP=false if your divider is wired the opposite way.
-
-  Serial: 115200 baud
-    ECG,<filtered_adc>       at 125 samples/sec
-    ECG,LEADOFF              when electrode leads are disconnected
-    DATA,<13 fields>         once per second
-
-  Libraries:
-    - Adafruit BMP280 Library
-    - Adafruit Unified Sensor
-    - Adafruit BusIO
-    - SparkFun MAX3010x Pulse and Proximity Sensor Library
-*/
-
 #include <Wire.h>
 #include <Adafruit_BMP280.h>
 #include "MAX30105.h"
@@ -49,7 +19,7 @@ static const int NTC_PIN = 35;
 
 static const float R_FIXED = 10000.0f;
 static const float R_NTC_25 = 10000.0f;
-static const float NTC_BETA = 3950.0f; // Replace with datasheet Beta if known.
+static const float NTC_BETA = 3950.0f; 
 static const float ADC_SUPPLY_MV = 3300.0f;
 
 // ---------------- SENSOR OBJECTS ----------------
@@ -92,9 +62,6 @@ bool fingerPresent = false;
 static const uint32_t FINGER_THRESHOLD = 50000;
 
 // Heart-rate stabilizer:
-// 1) reject isolated implausible jumps relative to the current estimate
-// 2) median of the latest 5 accepted values
-// 3) exponential smoothing of the median
 static const int HR_HISTORY_SIZE = 5;
 int hrHistory[HR_HISTORY_SIZE] = {0};
 int hrHistoryCount = 0;
