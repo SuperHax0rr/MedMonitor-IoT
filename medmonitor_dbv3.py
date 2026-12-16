@@ -1,24 +1,19 @@
 from collections import deque
 from threading import Lock, Thread
 import time
-
 import serial
 from serial import SerialException
 from flask import Flask, jsonify, render_template_string
 
-# ---------------- CONFIGURATION ----------------
 COM_PORT = "COM5"
 BAUD_RATE = 115200
 
-# Firmware sends ECG samples at 125 Hz. Keep the most recent 6 seconds.
 ECG_BUFFER_SIZE = 750
 
-# Skin temperature. Contact is detected from how the NTC reading moves:
-# a quick rise means touched, a steady fall means released.
-CONTACT_MIN_C = 29.5    # never counts as contact below this
+CONTACT_MIN_C = 29.5   
 CONTACT_MAX_C = 42.0
-TOUCH_RISE_C = 0.8      # rise within 8 s that starts contact
-RELEASE_DROP_C = 0.6    # fall within 10 s that ends contact
+TOUCH_RISE_C = 0.8     
+RELEASE_DROP_C = 0.6   
 
 app = Flask(__name__)
 lock = Lock()
