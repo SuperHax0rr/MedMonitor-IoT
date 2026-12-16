@@ -1,6 +1,6 @@
 # MedMonitor-IoT
 
-An ESP32-based IoT multi-parameter health monitoring system that collects physiological and environmental data using multiple sensors and displays the readings through a live Python web dashboard.
+An ESP32-based IoT multi-parameter health and environmental monitoring system that collects physiological and environmental data using multiple sensors and displays the readings through a live Python web dashboard.
 
 <p align="center">
   <img src="images/circuit_design.png" width="700">
@@ -8,36 +8,51 @@ An ESP32-based IoT multi-parameter health monitoring system that collects physio
 
 ## Overview
 
-MedMonitor is an electronics and IoT project designed to monitor multiple parameters simultaneously using an ESP32 microcontroller.
+MedMonitor-IoT is an electronics and IoT project designed to monitor multiple physiological and environmental parameters simultaneously using an ESP32 microcontroller.
 
-The system integrates ECG monitoring, optical heart-rate and blood oxygen estimation, skin-contact temperature measurement, and environmental monitoring.
+The system integrates ECG signal acquisition, optical heart-rate and blood oxygen saturation estimation, skin-contact temperature measurement, and environmental monitoring.
 
-Sensor readings are processed by the ESP32 and transmitted over USB serial to a Python Flask dashboard for real-time visualization.
+Sensor readings are acquired and processed by the ESP32 before being transmitted over USB serial to a Python Flask dashboard for real-time visualization.
+
+The dashboard provides a centralized interface for observing sensor measurements, monitoring ECG waveforms, and viewing environmental conditions.
 
 ## Features
 
-- **ECG Monitoring:** Captures ECG signals using the AD8232 module.
-- **Heart Rate Monitoring:** Estimates heart rate using the MAX30102.
-- **SpO₂ Monitoring:** Estimates blood oxygen saturation using the MAX30102.
-- **Skin Temperature:** Measures local skin-contact temperature using a 10kΩ NTC thermistor.
+- **ECG Monitoring:** Acquires ECG-related electrical signals using the AD8232 module and displays the waveform in real time.
+- **Heart Rate Monitoring:** Estimates heart rate using the MAX30102 optical sensor.
+- **SpO₂ Monitoring:** Estimates peripheral blood oxygen saturation using the MAX30102.
+- **Skin Temperature:** Measures local skin-contact temperature using a calibrated 10kΩ NTC thermistor.
 - **Ambient Temperature:** Measures surrounding temperature using the BMP280.
 - **Atmospheric Pressure:** Measures atmospheric pressure using the BMP280.
-- **Live Dashboard:** Displays sensor readings and ECG waveform through a Python Flask web interface.
-- **Signal Processing:** Uses moving-average filtering for ECG and median filtering with exponential smoothing for heart-rate readings.
+- **Live Dashboard:** Displays sensor readings, connection status and ECG waveform through a Python Flask web interface.
+- **Temperature History:** Visualizes NTC and ambient temperature readings over time.
+- **Reference Ranges:** Displays general reference information beneath relevant measurement cards.
+- **Signal Processing:** Uses moving-average filtering for ECG acquisition and median filtering with exponential smoothing for heart-rate readings.
+- **Serial Communication:** Transmits sensor measurements and ECG samples from the ESP32 to the Python application.
 
 ## Hardware Components
 
 | Component | Purpose |
 |---|---|
-| ESP32 DevKit | Main microcontroller |
+| ESP32 DevKit | Main microcontroller and processing unit |
 | AD8232 ECG Module | ECG signal acquisition |
-| MAX30102 | Heart rate and SpO₂ estimation |
-| BMP280 | Ambient temperature and pressure |
-| 10kΩ NTC Thermistor | Skin-contact temperature estimation |
+| MAX30102 | Heart-rate and SpO₂ estimation |
+| BMP280 | Ambient temperature and atmospheric pressure |
+| 10kΩ NTC Thermistor | Skin-contact temperature measurement |
 | 10kΩ Resistor | NTC voltage divider |
 | ECG Electrodes | ECG signal acquisition |
 | Breadboard / Perfboard | Circuit assembly |
 | Jumper Wires | Electrical connections |
+
+## Circuit Diagram
+
+The system uses an ESP32 as the central controller. The MAX30102 and BMP280 share the I²C communication bus, while the AD8232 and NTC thermistor use separate ESP32 input pins.
+
+<p align="center">
+  <img src="images/circuit_design.png" width="800">
+  <br>
+  <em>MedMonitor-IoT hardware connection diagram</em>
+</p>
 
 ## Pin Configuration
 
@@ -73,7 +88,7 @@ The BMP280 shares the I²C bus with the MAX30102.
 
 ### NTC Thermistor
 
-The NTC is connected through a voltage divider.
+The NTC thermistor is connected through a voltage-divider circuit.
 
 | Connection | ESP32 |
 |---|---|
@@ -91,7 +106,7 @@ Voltage divider configuration:
 ## Software and Technologies
 
 - **Arduino IDE** – ESP32 firmware development.
-- **C/C++** – Sensor interfacing and data processing.
+- **C/C++** – Sensor interfacing and embedded data processing.
 - **Python** – Serial data acquisition and dashboard backend.
 - **Flask** – Local web dashboard.
 - **HTML, CSS and JavaScript** – Dashboard interface and live visualization.
@@ -104,7 +119,7 @@ Voltage divider configuration:
                |
           MAX30102
                |
-           BMP280
+            BMP280
                |
          NTC Thermistor
                |
@@ -123,6 +138,8 @@ Voltage divider configuration:
         Web Dashboard
                |
        Live Sensor Readings
+       ECG Waveform Display
+       Environmental Monitoring
 ```
 
 ## Getting Started
@@ -136,68 +153,99 @@ cd MedMonitor-IoT
 
 ### 2. Install Python Dependencies
 
+Install the required Python packages:
+
 ```bash
 py -m pip install flask pyserial
 ```
 
 ### 3. Upload ESP32 Firmware
 
-1. Open the ESP32 firmware `.ino` file in Arduino IDE.
+1. Open `medmonitor_v3.ino` in Arduino IDE.
 2. Install the required libraries:
    - Adafruit BMP280 Library
    - Adafruit Unified Sensor
    - Adafruit BusIO
    - SparkFun MAX3010x Pulse and Proximity Sensor Library
 3. Select the appropriate ESP32 board and COM port.
-4. Upload the firmware.
+4. Upload the firmware to the ESP32.
 
 ### 4. Configure the Dashboard
 
-Open the Python dashboard file and configure the serial port if necessary.
+Open `medmonitor_dbv3.py` and configure the serial port if necessary.
 
 ```python
 COM_PORT = "COM5"
 BAUD_RATE = 115200
 ```
 
+Make sure the selected COM port matches the ESP32 connection.
+
 ### 5. Run the Dashboard
 
-Close Arduino IDE Serial Monitor before starting the Python application.
+Close Arduino IDE Serial Monitor before starting the Python application, as the serial port is generally accessed by one application at a time.
+
+Run:
 
 ```bash
-py medmonitor_db.py
+py medmonitor_dbv3.py
 ```
 
-Open the dashboard in your browser:
+Open the following address in a web browser:
 
 ```text
 http://127.0.0.1:5000
 ```
 
+The dashboard should display the live measurements and sensor connection status.
+
 ## Data Communication
 
-The ESP32 transmits sensor readings through USB serial communication at 115200 baud.
+The ESP32 transmits sensor measurements through USB serial communication at 115200 baud.
 
 The firmware uses two primary message formats:
 
-- `ECG,<value>` – Continuous ECG samples.
-- `DATA,<values>` – Periodic sensor measurements, including temperature, pressure, optical readings, heart rate and SpO₂.
+- `ECG,<value>` – Continuous ECG samples acquired at a nominal rate of 125 Hz.
+- `DATA,<values>` – Periodic sensor measurements, including NTC voltage and temperature, BMP280 temperature and pressure, MAX30102 optical readings, heart rate and SpO₂ estimates.
 
-The Python application parses these messages and updates the dashboard.
+The Python application receives and parses these messages using PySerial. The Flask backend makes the latest measurements available to the browser interface, which updates the displayed values and waveform.
+
+## Dashboard
+
+The Python-based dashboard provides a live overview of the connected sensors and their measurements.
+
+Its main interface includes:
+
+- Sensor connection indicators for the ESP32, MAX30102, BMP280 and ECG acquisition.
+- Heart-rate measurement card.
+- SpO₂ estimation card.
+- Skin-contact temperature card.
+- Ambient temperature card.
+- Atmospheric pressure card.
+- Live ECG waveform visualization.
+- Temperature history graph.
+- System status and serial communication log.
+- General reference information beneath relevant measurement cards.
 
 ## Limitations and Safety
 
-- This project is an educational prototype, not a certified medical device.
-- MAX30102 heart-rate and SpO₂ readings are algorithmic estimates and require validation.
+- MedMonitor-IoT is an educational monitoring prototype, not a certified medical device.
+- MAX30102 heart-rate and SpO₂ readings are algorithmic estimates and may vary with movement, sensor placement, contact pressure and other factors.
 - NTC measurements represent local skin-contact temperature, not core body temperature.
-- NTC temperature accuracy depends on thermistor specifications and calibration.
-- ECG signals can be affected by electrode placement, movement and electrical noise.
-- Do not use the readings for medical diagnosis or treatment decisions.
+- NTC accuracy depends on thermistor specifications, calibration and physical contact.
+- ECG signals can be affected by electrode placement, movement and electrical interference.
+- Atmospheric pressure readings represent local environmental pressure and are not corrected to sea-level pressure.
+- Displayed measurements must not be used independently for medical diagnosis or treatment decisions.
 - Human ECG testing requires appropriate electrical isolation. Do not attach electrodes to a person while the ESP32 is connected to a non-isolated, mains-powered USB computer or charger.
 
 ## Project Status
 
-**Development in progress.**
+**Completed Prototype**
 
-The project integrates the ESP32, ECG module, optical sensor, temperature sensor and environmental sensor with a live Python dashboard. Hardware integration, sensor calibration, signal quality improvements and interface development are ongoing. Planning to make a diagnosis system which outputs a diagnosis on the patient connected to the system when asked. 
+MedMonitor-IoT integrates the ESP32, AD8232 ECG module, MAX30102 optical sensor, calibrated NTC thermistor and BMP280 environmental sensor into a multi-parameter monitoring system.
 
+The embedded firmware handles sensor acquisition and preliminary processing, while the Python Flask application provides live data visualization through a browser-based dashboard.
+
+The completed prototype supports simultaneous physiological and environmental monitoring through a centralized interface.
+
+The project is intended for educational and experimental monitoring purposes and does not provide automated medical diagnosis or clinical assessment.
