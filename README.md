@@ -44,16 +44,6 @@ The dashboard provides a centralized interface for observing sensor measurements
 | Breadboard / Perfboard | Circuit assembly |
 | Jumper Wires | Electrical connections |
 
-## Circuit Diagram
-
-The system uses an ESP32 as the central controller. The MAX30102 and BMP280 share the I²C communication bus, while the AD8232 and NTC thermistor use separate ESP32 input pins.
-
-<p align="center">
-  <img src="images/circuit_design.png" width="800">
-  <br>
-  <em>MedMonitor-IoT hardware connection diagram</em>
-</p>
-
 ## Pin Configuration
 
 ### AD8232
@@ -100,8 +90,6 @@ The NTC thermistor is connected through a voltage-divider circuit.
 Voltage divider configuration:
 
 `3.3V → NTC → GPIO 35 → 10kΩ resistor → GND`
-
-*Verify the voltage requirements of the specific sensor breakout boards before powering them.*
 
 ## Software and Technologies
 
@@ -232,9 +220,6 @@ Its main interface includes:
 - MedMonitor-IoT is an educational monitoring prototype, not a certified medical device.
 - MAX30102 heart-rate and SpO₂ readings are algorithmic estimates and may vary with movement, sensor placement, contact pressure and other factors.
 - NTC measurements represent local skin-contact temperature, not core body temperature.
-- NTC accuracy depends on thermistor specifications, calibration and physical contact.
-- ECG signals can be affected by electrode placement, movement and electrical interference.
-- Atmospheric pressure readings represent local environmental pressure and are not corrected to sea-level pressure.
 - Displayed measurements must not be used independently for medical diagnosis or treatment decisions.
 - Human ECG testing requires appropriate electrical isolation. Do not attach electrodes to a person while the ESP32 is connected to a non-isolated, mains-powered USB computer or charger.
 
