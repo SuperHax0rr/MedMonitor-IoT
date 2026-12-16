@@ -100,36 +100,6 @@ Voltage divider configuration:
 - **HTML, CSS and JavaScript** – Dashboard interface and live visualization.
 - **PySerial** – ESP32 serial communication.
 
-## Project Architecture
-
-```text
-       AD8232 ECG Module
-               |
-          MAX30102
-               |
-            BMP280
-               |
-         NTC Thermistor
-               |
-               v
-          ESP32 DevKit
-               |
-          USB Serial
-               |
-               v
-        Python / PySerial
-               |
-               v
-          Flask Server
-               |
-               v
-        Web Dashboard
-               |
-       Live Sensor Readings
-       ECG Waveform Display
-       Environmental Monitoring
-```
-
 ## Getting Started
 
 ### 1. Clone the Repository
