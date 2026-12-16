@@ -1,65 +1,28 @@
-/*
-  MedMonitor integrated firmware
-  ESP32 + AD8232 + MAX30102 + BMP280 + NTC
-
-  Pins (classic ESP32 DevKit):
-    AD8232 OUTPUT -> GPIO34
-    AD8232 LO+    -> GPIO26
-    AD8232 LO-    -> GPIO27
-    MAX30102 SDA  -> GPIO21
-    MAX30102 SCL  -> GPIO22
-    BMP280 SDA    -> GPIO21 (shared I2C bus)
-    BMP280 SCL    -> GPIO22 (shared I2C bus)
-    NTC divider midpoint -> GPIO35
-
-  NTC divider assumed:
-    3.3V -> NTC -> GPIO35 -> 10k fixed resistor -> GND
-  Set NTC_ON_TOP=false if your divider is wired the opposite way.
-
-  Serial: 115200 baud
-    ECG,<filtered_adc>       at 125 samples/sec
-    ECG,LEADOFF              when electrode leads are disconnected
-    DATA,<13 fields>         once per second
-
-  Libraries:
-    - Adafruit BMP280 Library
-    - Adafruit Unified Sensor
-    - Adafruit BusIO
-    - SparkFun MAX3010x Pulse and Proximity Sensor Library
-*/
-
 #include <Wire.h>
 #include <Adafruit_BMP280.h>
 #include "MAX30105.h"
 #include "spo2_algorithm.h"
 #include <math.h>
 
-// ---------------- PIN CONFIGURATION ----------------
 static const int SDA_PIN = 21;
 static const int SCL_PIN = 22;
-
 static const int ECG_PIN = 34;
 static const int ECG_LO_PLUS_PIN = 26;
 static const int ECG_LO_MINUS_PIN = 27;
-
 static const int NTC_PIN = 35;
 
-// ---------------- NTC CONFIGURATION ----------------
 #define NTC_ON_TOP true
 
 static const float R_FIXED = 10000.0f;
 static const float R_NTC_25 = 10000.0f;
-static const float NTC_BETA = 3950.0f; // Replace with datasheet Beta if known.
+static const float NTC_BETA = 3950.0f; 
 static const float ADC_SUPPLY_MV = 3300.0f;
 
-// ---------------- SENSOR OBJECTS ----------------
 Adafruit_BMP280 bmp;
 MAX30105 maxSensor;
-
 bool bmpOK = false;
 bool maxOK = false;
 
-// ---------------- ECG CONFIGURATION ----------------
 static const uint32_t ECG_PERIOD_US = 8000; // 125 Hz
 static const int ECG_FILTER_SIZE = 3;
 
@@ -69,7 +32,6 @@ long ecgFilterSum = 0;
 uint32_t nextEcgSampleUs = 0;
 bool previousLeadOff = true;
 
-// ---------------- MAX30102 CONFIGURATION ----------------
 static const int32_t SPO2_BUFFER_SIZE = 100;
 
 uint32_t irBuffer[SPO2_BUFFER_SIZE];
@@ -80,10 +42,8 @@ int samplesSinceCalculation = 0;
 
 int32_t spo2Value = 0;
 int32_t rawHeartRate = 0;
-
 int8_t spo2Valid = 0;
 int8_t heartRateValid = 0;
-
 uint32_t latestIR = 0;
 uint32_t latestRed = 0;
 
@@ -91,17 +51,15 @@ bool fingerPresent = false;
 
 static const uint32_t FINGER_THRESHOLD = 50000;
 
-// Heart rate: autocorrelation over the last 8 s of IR samples.
-// The sensor delivers 25 samples/s (100 Hz averaged by 4).
 static const int HR_FS = 25;
-static const int HR_BUF_SIZE = 200;      // 8 s window
-static const int HR_MIN_SAMPLES = 125;   // first estimate after 5 s
-static const int HR_SKIP_SAMPLES = 50;   // ignore 2 s while the finger settles
-static const int HR_LAG_MIN = 8;         // about 187 BPM
-static const int HR_LAG_MAX = 37;        // about 40 BPM
+static const int HR_BUF_SIZE = 200;    
+static const int HR_MIN_SAMPLES = 125;  
+static const int HR_SKIP_SAMPLES = 50;   
+static const int HR_LAG_MIN = 8;        
+static const int HR_LAG_MAX = 37;        
 static const int HR_HISTORY_SIZE = 5;
-static const int HR_START = 60;          // display climbs from here
-static const int HR_SLEW = 2;            // max change per second (BPM)
+static const int HR_START = 60;        
+static const int HR_SLEW = 2;            
 
 float hrBuf[HR_BUF_SIZE];
 int hrBufCount = 0;
@@ -112,14 +70,11 @@ int hrFailures = 0;
 int hrHistory[HR_HISTORY_SIZE] = {0};
 int hrHistoryCount = 0;
 int hrHistoryIndex = 0;
-
 int displayedHeartRate = 0;
-int heartRateStatus = 0;   // 0 = none, 1 = settled, 2 = still settling
+int heartRateStatus = 0;  
 
-// ---------------- TIMING ----------------
 unsigned long lastDataOutputMs = 0;
 
-// ---------------- NTC READING ----------------
 float readNTC(float &millivolts, float &resistance) {
   const int sampleCount = 32;
   uint32_t total = 0;
@@ -155,7 +110,6 @@ float readNTC(float &millivolts, float &resistance) {
   return (1.0f / inverseTemperature) - 273.15f;
 }
 
-// ---------------- HEART RATE ----------------
 void resetHeartRate() {
   hrBufCount = 0;
   hrSkipped = 0;
@@ -167,12 +121,10 @@ void resetHeartRate() {
   heartRateStatus = 0;
 }
 
-// Returns BPM, or 0 if the signal has no clear repeating beat.
 int estimateHeartRate() {
   static float x[HR_BUF_SIZE];
   const int n = hrBufCount;
 
-  // Remove baseline drift (subtract a 1 s moving average).
   for (int i = 0; i < n; i++) {
     int from = max(0, i - 12);
     int to = min(n - 1, i + 12);
@@ -181,7 +133,6 @@ int estimateHeartRate() {
     x[i] = hrBuf[i] - sum / (to - from + 1);
   }
 
-  // Light 3-point smoothing.
   float previous = x[0];
   for (int i = 1; i < n - 1; i++) {
     float current = x[i];
@@ -208,7 +159,6 @@ int estimateHeartRate() {
   }
   if (best < 0.5f) return 0;   // too noisy, finger moving
 
-  // Take the shortest strong period (avoids reporting half the rate).
   for (int lag = HR_LAG_MIN; lag <= HR_LAG_MAX; lag++) {
     if (r[lag] > r[lag - 1] && r[lag] >= r[lag + 1] && r[lag] >= 0.85f * best) {
       float curve = r[lag - 1] - 2 * r[lag] + r[lag + 1];
@@ -267,14 +217,12 @@ void updateHeartRate(uint32_t ir) {
   hrHistoryIndex = (hrHistoryIndex + 1) % HR_HISTORY_SIZE;
   if (hrHistoryCount < HR_HISTORY_SIZE) hrHistoryCount++;
 
-  // Move gradually toward the measured value, in both directions.
   int target = medianOfHistory();
   if (displayedHeartRate == 0) displayedHeartRate = min(HR_START, target);
   displayedHeartRate += constrain(target - displayedHeartRate, -HR_SLEW, HR_SLEW);
   heartRateStatus = (abs(target - displayedHeartRate) <= 3) ? 1 : 2;
 }
 
-// ---------------- MAX30102 SERVICE ----------------
 void serviceMAX30102() {
   if (!maxOK) {
     return;
@@ -292,7 +240,6 @@ void serviceMAX30102() {
     fingerPresent = (latestIR > FINGER_THRESHOLD);
 
     if (!fingerPresent) {
-      // Discard old data so it cannot affect the next reading.
       spo2BufferCount = 0;
       samplesSinceCalculation = 0;
       spo2Valid = 0;
@@ -375,9 +322,7 @@ void serviceECG() {
   Serial.println(filteredECG);
 }
 
-// ---------------- BMP280 INITIALIZATION ----------------
 void initializeBMP280() {
-  // Keep the same order and address used in the standalone sensor test.
   bmpOK = bmp.begin(0x76);
 
   if (!bmpOK) {
@@ -398,7 +343,6 @@ void initializeBMP280() {
   Serial.println(bmpOK ? "#BMP280:OK" : "#BMP280:NOT_FOUND");
 }
 
-// ---------------- MAX30102 INITIALIZATION ----------------
 void initializeMAX30102() {
   maxOK = maxSensor.begin(Wire, I2C_SPEED_STANDARD);
 
@@ -412,7 +356,6 @@ void initializeMAX30102() {
   Serial.println(maxOK ? "#MAX30102:OK" : "#MAX30102:NOT_FOUND");
 }
 
-// ---------------- SETUP ----------------
 void setup() {
   Serial.begin(115200);
   delay(800);
@@ -429,13 +372,10 @@ void setup() {
 
   Serial.println("#MEDMONITOR_START");
 
-  // BMP280 first, matching the standalone test that worked.
   initializeBMP280();
 
-  // MAX30102 second, on the same I2C bus.
   initializeMAX30102();
 
-  // Initialize ECG moving-average buffer with actual baseline samples.
   for (int i = 0; i < ECG_FILTER_SIZE; i++) {
     ecgFilter[i] = analogRead(ECG_PIN);
     ecgFilterSum += ecgFilter[i];
@@ -448,12 +388,9 @@ void setup() {
   );
 }
 
-// ---------------- MAIN LOOP ----------------
 void loop() {
-  // Service the optical sensor frequently to avoid FIFO overflow.
   serviceMAX30102();
 
-  // Sample ECG at 125 Hz and stream it separately from the one-second packet.
   serviceECG();
 
   if (millis() - lastDataOutputMs >= 1000) {
@@ -462,7 +399,6 @@ void loop() {
     float ntcMv = NAN;
     float ntcOhms = NAN;
     float ntcC = readNTC(ntcMv, ntcOhms);
-
     float bmpC = NAN;
     float pressureHpa = NAN;
 
